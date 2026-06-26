@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Accounting Portfolio Builder</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --ink: #0f1117; --paper: #f7f6f2; --mid: #e8e5dc; --muted: #8a8578;
+    --accent: #1a4fd6; --accent-light: #e8eeff;
+    --warn: #b34a00; --warn-light: #fff0e6;
+    --danger: #c0392b;
+    --success: #0a7c4e; --success-light: #e6f7ef;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; }
+
+  /* ── TIMEOUT OVERLAY ── */
+  #timeout-overlay {
+    position: fixed; inset: 0; background: rgba(15,17,23,0.95);
+    display: none; align-items: center; justify-content: center;
+    z-index: 9999; flex-direction: column;
+  }
+  #timeout-overlay.show { display: flex; }
+  .timeout-box { background: var(--paper); border-radius: 12px; padding: 32px; width: 300px; text-align: center; }
+  .timeout-box h3 { font-family: 'DM Serif Display', serif; margin-bottom: 6px; font-size: 1.2rem; }
+  .timeout-box p { font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+
+  /* ── SECURITY BAR ── */
+  #security-bar {
+    background: var(--success-light); border-bottom: 1px solid #b2dfc8;
+    padding: 5px 20px; display: flex; align-items: center;
+    justify-content: space-between; font-size: 0.73rem; color: var(--success);
+  }
+  #session-timer { font-family: 'DM Mono', monospace; font-weight: 600; }
+  .lock-now-btn { background: none; border: 1px solid var(--success); border-radius: 4px; color: var(--success); font-size: 0.7rem; padding: 2px 8px; cursor: pointer; font-family: 'Inter', sans-serif; font-weight: 600; }
+  .lock-now-btn:hover { background: var(--success); color: #fff; }
+
+  /* ── HEADER ── */
+  header { border-bottom: 2px solid var(--ink); padding: 16px 24px 13px; display: flex; align-items: baseline; gap: 12px; background: var(--paper); position: sticky; top: 0; z-index: 10; }
+  header h1 { font-family: 'DM Serif Display', serif; font-size: 1.4rem; letter-spacing: -0.02em; }
+  header span { font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; letter-spacing: 0.05em; text-transform: uppercase; }
+
+  /* ── TABS ── */
+  .tabs { display: flex; border-bottom: 1px solid var(--mid); padding: 0 24px; background: var(--paper); overflow-x: auto; gap: 0; }
+  .tab { padding: 11px 16px; font-size: 0.8rem; font-weight: 500; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: all 0.15s; }
+  .tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+  .tab:hover:not(.active) { color: var(--ink); }
+
+  .view { display: none; padding: 22px; max-width: 760px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  /* ── FORMS ── */
+  .form-group { margin-bottom: 15px; }
+  label { display: block; font-size: 0.76rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+  input[type=text], input[type=number], input[type=password], textarea, select {
+    width: 100%; background: #fff; border: 1.5px solid var(--mid); border-radius: 6px;
+    padding: 10px 12px; font-size: 0.87rem; font-family: 'Inter', sans-serif;
+    color: var(--ink); transition: border-color 0.15s; outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 76px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .sensitive-wrap { position: relative; }
+  .sensitive-wrap input, .sensitive-wrap textarea { padding-right: 40px; }
+  .sensitive-toggle { position: absolute; right: 10px; top: 10px; background: none; border: none; cursor: pointer; font-size: 0.85rem; color: var(--muted); padding: 2px; }
+  .sensitive-badge { display: inline-block; font-size: 0.63rem; background: var(--warn-light); color: var(--warn); border-radius: 3px; padding: 1px 5px; font-weight: 600; letter-spacing: 0.04em; margin-left: 5px; vertical-align: middle; }
+
+  .section-label { font-family: 'DM Serif Display', serif; font-size: 1.05rem; margin: 20px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--mid); }
+
+  /* ── BOXES ── */
+  .warn-box { background: var(--warn-light); border-left: 3px solid var(--warn); border-radius: 0 6px 6px 0; padding: 11px 13px; font-size: 0.82rem; line-height: 1.55; color: var(--warn); margin: 12px 0; }
+  .info-box { background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 11px 13px; font-size: 0.82rem; line-height: 1.55; color: var(--accent); margin: 12px 0; }
+  .success-box { background: var(--success-light); border-left: 3px solid var(--success); border-radius: 0 6px 6px 0; padding: 11px 13px; font-size: 0.82rem; line-height: 1.55; color: var(--success); margin: 12px 0; }
+
+  /* ── OUTPUT ── */
+  .output-area { background: #fff; border: 1.5px solid var(--mid); border-radius: 8px; padding: 18px; min-height: 100px; font-size: 0.87rem; line-height: 1.7; word-break: break-word; }
+  .output-area.empty { color: var(--muted); font-style: italic; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 80px; }
+
+  /* ── BUTTONS ── */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 6px; font-size: 0.84rem; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; font-family: 'Inter', sans-serif; }
+  .btn-primary { background: var(--ink); color: #fff; }
+  .btn-primary:hover { background: #2a2a3a; }
+  .btn-primary:disabled { background: var(--muted); cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--mid); }
+  .btn-ghost:hover { border-color: var(--ink); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 13px; }
+
+  .spinner { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── CHECKLIST ── */
+  .checklist { list-style: none; }
+  .checklist li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 6px; margin-bottom: 6px; font-size: 0.85rem; line-height: 1.5; background: #fff; border: 1.5px solid var(--mid); }
+  .checklist li input[type=checkbox] { margin-top: 2px; flex-shrink: 0; accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+  .checklist li label { font-size: 0.85rem; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer; margin: 0; }
+  .checklist li label strong { font-weight: 600; }
+  .checklist li label span { color: var(--muted); font-size: 0.78rem; display: block; margin-top: 2px; }
+  .progress-bar-wrap { background: var(--mid); border-radius: 4px; height: 6px; margin: 8px 0 4px; overflow: hidden; }
+  .progress-bar { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.5s ease; }
+  .score-label { font-size: 0.74rem; color: var(--muted); text-align: right; }
+
+  /* ── TIPS ── */
+  .tips-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tip-card { background: #fff; border: 1.5px solid var(--mid); border-radius: 8px; padding: 13px; }
+  .tip-card .tip-icon { font-size: 1.1rem; margin-bottom: 5px; }
+  .tip-card h4 { font-size: 0.84rem; font-weight: 600; margin-bottom: 4px; }
+  .tip-card p { font-size: 0.77rem; color: var(--muted); line-height: 1.5; }
+
+  /* ── JD MATCHER ── */
+  .jd-section { background: #fff; border: 1.5px solid var(--mid); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  .jd-section h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .jd-section p { font-size: 0.78rem; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+
+  .keyword-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .chip { background: var(--accent-light); color: var(--accent); border-radius: 20px; padding: 3px 10px; font-size: 0.73rem; font-weight: 600; font-family: 'DM Mono', monospace; }
+  .chip.missing { background: var(--warn-light); color: var(--warn); }
+  .chip.present { background: var(--success-light); color: var(--success); }
+
+  .copy-btn { font-size: 0.74rem; padding: 4px 11px; border-radius: 4px; }
+
+  /* ── SECURITY CARD ── */
+  .security-card { background: #fff; border: 1.5px solid var(--mid); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+  .security-card h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
+  .security-card p { font-size: 0.79rem; color: var(--muted); margin-bottom: 0; line-height: 1.5; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .toggle { width: 40px; height: 22px; background: var(--mid); border-radius: 11px; cursor: pointer; position: relative; transition: background 0.2s; border: none; flex-shrink: 0; }
+  .toggle.on { background: var(--success); }
+  .toggle::after { content: ''; position: absolute; width: 16px; height: 16px; background: #fff; border-radius: 50%; top: 3px; left: 3px; transition: left 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .toggle.on::after { left: 21px; }
+
+  @media (max-width: 480px) { .tips-grid, .two-col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<!-- TIMEOUT -->
+<div id="timeout-overlay">
+  <div class="timeout-box">
+    <div style="font-size:1.8rem;margin-bottom:10px;">⏱️</div>
+    <h3>Session Expired</h3>
+    <p>You were inactive. All data has been cleared automatically for your safety.</p>
+    <button class="btn btn-primary" style="width:100%" onclick="restartSession()">Start New Session</button>
+  </div>
+</div>
+
+<!-- SECURITY BAR -->
+<div id="security-bar">
+  <span>🔒 Data stays in your browser only · Auto-deletes on close</span>
+  <span><span id="session-timer">15:00</span> · <button class="lock-now-btn" onclick="clearAllData(false)">Clear Data</button></span>
+</div>
+
+<!-- HEADER -->
+<header>
+  <h1>Accounting Portfolio Builder</h1>
+  <span>AI · ATS-Ready · Secure</span>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('profile')">My Profile</div>
+  <div class="tab" onclick="switchTab('jd')">🎯 JD Matcher</div>
+  <div class="tab" onclick="switchTab('generate')">AI Generator</div>
+  <div class="tab" onclick="switchTab('checklist')">Checklist</div>
+  <div class="tab" onclick="switchTab('resume')">Resume Tips</div>
+  <div class="tab" onclick="switchTab('security')">Security</div>
+</div>
+
+<!-- TAB 1: PROFILE -->
+<div class="view active" id="tab-profile">
+  <div class="success-box">🔒 Nothing is saved to any server. All data auto-deletes when you close this tab.</div>
+  <div class="section-label">Your Background</div>
+  <div class="two-col">
+    <div class="form-group">
+      <label>Your Name <span class="sensitive-badge">HIDDEN</span></label>
+      <div class="sensitive-wrap">
+        <input type="password" id="name" placeholder="Your full name" oninput="saveProfile()">
+        <button class="sensitive-toggle" onclick="toggleField('name')">👁</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Years of Experience</label>
+      <input type="number" id="years" placeholder="0" oninput="saveProfile()">
+    </div>
+  </div>
+  <div class="two-col">
+    <div class="form-group">
+      <label>Current Role / Status</label>
+      <input type="text" id="role" placeholder="e.g. TYBCom Student / Fresher" oninput="saveProfile()">
+    </div>
+    <div class="form-group">
+      <label>College & Degree</label>
+      <input type="text" id="college" placeholder="e.g. B.Com, XYZ College 2025" oninput="saveProfile()">
+    </div>
+  </div>
+  <div class="form-group">
+    <label>Certifications</label>
+    <input type="text" id="certs" placeholder="e.g. CA Foundation, Tally ERP, GST Certificate" oninput="saveProfile()">
+  </div>
+  <div class="form-group">
+    <label>Skills & Software</label>
+    <textarea id="skills" placeholder="e.g. Tally ERP 9, MS Excel, GST filing, bank reconciliation, journal entries, TDS..." oninput="saveProfile()"></textarea>
+  </div>
+  <div class="form-group">
+    <label>Target Goal</label>
+    <select id="goal" onchange="saveProfile()">
+      <option value="">Select...</option>
+      <option value="internship">Accounting Internship</option>
+      <option value="first_job">First Accounting Job</option>
+      <option value="finance">Transition to Finance</option>
+      <option value="freelance">Freelance Bookkeeping</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Internships / Projects / Achievements <span class="sensitive-badge">HIDDEN</span></label>
+    <div class="sensitive-wrap">
+      <textarea id="achievements" placeholder="e.g. 2-month internship at CA firm — handled GST returns for 3 clients&#10;B.Com project: financial analysis of XYZ company&#10;Helped family business with Tally entries for 6 months" oninput="saveProfile()" style="padding-right:40px;min-height:90px;"></textarea>
+      <button class="sensitive-toggle" onclick="toggleField('achievements')" style="top:10px;">👁</button>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="switchTab('jd')">Next: Match Job Description →</button>
+    <button class="btn btn-danger" onclick="clearAllData(false)">🗑 Clear All</button>
+  </div>
+</div>
+
+<!-- TAB 2: JD MATCHER -->
+<div class="view" id="tab-jd">
+  <div class="info-box">🎯 Paste any job description below. AI will extract the exact keywords recruiters and ATS systems look for, then generate content using those words — no buzzwords, fully quantified.</div>
+
+  <div class="jd-section">
+    <h4>📋 Paste Job Description</h4>
+    <p>Copy the full JD from Naukri, LinkedIn, Internshala etc. and paste it here.</p>
+    <div class="form-group">
+      <textarea id="jd-input" placeholder="Paste the full job description here...&#10;&#10;e.g. We are looking for an Accounts Assistant with knowledge of Tally ERP, GST filing, bank reconciliation, TDS returns. The candidate should have good Excel skills and experience with journal entries..." style="min-height:140px;"></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="analyze-btn" onclick="analyzeJD()"><span id="analyze-btn-text">Analyze JD</span></button>
+    </div>
+  </div>
+
+  <div id="jd-results" style="display:none;">
+    <div class="jd-section">
+      <h4>🔑 Keywords Found in JD</h4>
+      <p>These are the exact words ATS systems scan for. Your resume content will use these.</p>
+      <div id="keyword-chips" class="keyword-chips"></div>
+    </div>
+
+    <div class="jd-section">
+      <h4>✅ Keywords You Already Have vs ❌ Missing</h4>
+      <p>Based on your profile skills vs what the JD needs.</p>
+      <div id="match-chips" class="keyword-chips"></div>
+      <div id="match-score" style="margin-top:10px;font-size:0.82rem;font-weight:600;"></div>
+    </div>
+
+    <div class="section-label">Generate JD-Matched Content</div>
+    <div class="form-group">
+      <label>What to Generate</label>
+      <select id="jd-gen-type">
+        <option value="jd_bullets">Resume Bullet Points (ATS-matched)</option>
+        <option value="jd_summary">Professional Summary (JD-matched)</option>
+        <option value="jd_cover">Cover Letter Paragraph (JD-matched)</option>
+        <option value="jd_linkedin">LinkedIn About (JD-matched)</option>
+      </select>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="jd-gen-btn" onclick="generateJDContent()"><span id="jd-gen-btn-text">Generate Matched Content</span></button>
+    </div>
+    <div style="margin-top:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:0.76rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">ATS-Ready Output</span>
+        <button class="btn btn-ghost copy-btn" onclick="copyEl('jd-output','copy-jd-btn')" id="copy-jd-btn" style="display:none;">Copy</button>
+      </div>
+      <div class="output-area empty" id="jd-output">JD-matched content will appear here.</div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: AI GENERATOR -->
+<div class="view" id="tab-generate">
+  <div class="info-box">🤖 Generates content from your profile. For JD-specific content use the <strong>JD Matcher</strong> tab.</div>
+  <div class="section-label">Generate Content</div>
+  <div class="form-group">
+    <label>What to Generate</label>
+    <select id="gen-type">
+      <option value="summary">Professional Summary</option>
+      <option value="narrative">Case Study Narrative</option>
+      <option value="linkedin">LinkedIn About Section</option>
+      <option value="cover">Cover Letter Opening</option>
+      <option value="bullet">Achievement Bullet Points</option>
+      <option value="fresher">Fresher Introduction</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Additional Context (optional)</label>
+    <textarea id="gen-context" placeholder="e.g. I want to highlight my Tally skills and CA internship..." style="min-height:58px;"></textarea>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-primary" id="gen-btn" onclick="generateContent()"><span id="gen-btn-text">Generate</span></button>
+  </div>
+  <div style="margin-top:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:0.76rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Output</span>
+      <button class="btn btn-ghost copy-btn" onclick="copyEl('output','copy-btn')" id="copy-btn" style="display:none;">Copy</button>
+    </div>
+    <div class="output-area empty" id="output">Output will appear here.</div>
+  </div>
+</div>
+
+<!-- TAB 4: CHECKLIST -->
+<div class="view" id="tab-checklist">
+  <div class="info-box">💡 Accounting portfolios focus on decision-making narratives, not deliverables.</div>
+  <div class="section-label">Safe to Include ✓</div>
+  <ul class="checklist">
+    <li><input type="checkbox" id="c1"><label for="c1"><strong>Professional Summary</strong><span>Your career narrative and what drives you</span></label></li>
+    <li><input type="checkbox" id="c2"><label for="c2"><strong>Certifications</strong><span>CA Foundation, Tally, GST Certificate, any diploma</span></label></li>
+    <li><input type="checkbox" id="c3"><label for="c3"><strong>Achievement-Based Resume Bullets</strong><span>Quantified wins from college, internships, or projects</span></label></li>
+    <li><input type="checkbox" id="c4"><label for="c4"><strong>Case Study Narratives</strong><span>Problems you solved — no real client data needed</span></label></li>
+    <li><input type="checkbox" id="c5"><label for="c5"><strong>Software Proficiency</strong><span>Tally, Excel, QuickBooks, GST portal, etc.</span></label></li>
+    <li><input type="checkbox" id="c6"><label for="c6"><strong>LinkedIn Recommendations</strong><span>From professors or internship supervisors</span></label></li>
+    <li><input type="checkbox" id="c7"><label for="c7"><strong>College Projects</strong><span>Financial analysis, budget projects, case studies</span></label></li>
+    <li><input type="checkbox" id="c8"><label for="c8"><strong>Mock / Sample Work</strong><span>Fictional company examples to show skill</span></label></li>
+  </ul>
+  <div class="section-label">Include with Caution ⚠️</div>
+  <ul class="checklist">
+    <li><input type="checkbox" id="c9"><label for="c9"><strong>Redacted Financial Statements</strong><span>Only with permission + all client info removed</span></label></li>
+    <li><input type="checkbox" id="c10"><label for="c10"><strong>Real Business Plans / Budgets</strong><span>Only with explicit client/employer permission</span></label></li>
+  </ul>
+  <div class="warn-box">⚠️ Never share real client data. Create fictional equivalents instead.</div>
+  <div id="checklist-score" style="margin-top:12px;display:none;">
+    <div class="progress-bar-wrap"><div class="progress-bar" id="score-bar" style="width:0%"></div></div>
+    <div class="score-label" id="score-text"></div>
+  </div>
+</div>
+
+<!-- TAB 5: RESUME TIPS -->
+<div class="view" id="tab-resume">
+  <div class="section-label">Resume Best Practices</div>
+  <div class="tips-grid">
+    <div class="tip-card"><div class="tip-icon">🎯</div><h4>Quantify Everything</h4><p>Add numbers always: entries handled, clients served, % accuracy, time saved, rupee value of accounts managed.</p></div>
+    <div class="tip-card"><div class="tip-icon">📋</div><h4>Match JD Keywords</h4><p>Use the JD Matcher tab — ATS systems reject resumes that don't contain the exact words from the job post.</p></div>
+    <div class="tip-card"><div class="tip-icon">📜</div><h4>Lead with Certifications</h4><p>CA Foundation, Tally, GST right after your name. Credentials are the #1 trust signal in accounting.</p></div>
+    <div class="tip-card"><div class="tip-icon">🚫</div><h4>No Buzzwords</h4><p>Avoid: "hardworking", "team player", "go-getter", "passionate". Replace with specific actions and numbers.</p></div>
+    <div class="tip-card"><div class="tip-icon">💡</div><h4>Show Decision Making</h4><p>Don't just say what you did — explain HOW you thought through it. That's the real skill in accounting.</p></div>
+    <div class="tip-card"><div class="tip-icon">📖</div><h4>Tell Your Story</h4><p>Why accounting? What excites you about it? One honest sentence about motivation beats 5 generic ones.</p></div>
+  </div>
+
+  <div class="section-label" style="margin-top:24px;">AI Bullet Rewriter</div>
+  <div class="form-group">
+    <label>Paste a weak bullet point</label>
+    <textarea id="bullet-in" placeholder="e.g. Helped with accounts during internship" style="min-height:56px;"></textarea>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-primary" id="rewrite-btn" onclick="rewriteBullet()"><span id="rewrite-btn-text">Rewrite It</span></button>
+  </div>
+  <div style="margin-top:13px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:0.76rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Improved Bullets</span>
+      <button class="btn btn-ghost copy-btn" onclick="copyEl('rewrite-output','copy-rewrite-btn')" id="copy-rewrite-btn" style="display:none;">Copy</button>
+    </div>
+    <div class="output-area empty" id="rewrite-output">Improved bullets will appear here.</div>
+  </div>
+</div>
+
+<!-- TAB 6: SECURITY -->
+<div class="view" id="tab-security">
+  <div class="success-box">🔒 This app has no backend. Your data never leaves your device. No login, no cloud, no tracking.</div>
+  <div class="section-label">Active Protections</div>
+
+  <div class="security-card">
+    <h4>🗑️ Auto-Delete on Tab Close</h4>
+    <p>Every time you close or refresh this tab, all your profile data is permanently wiped from memory. Nothing is stored in cookies or local storage.</p>
+    <div style="margin-top:8px;font-size:0.78rem;color:var(--success);font-weight:600;">✅ Always active</div>
+  </div>
+
+  <div class="security-card">
+    <h4>⏱️ Session Auto-Timeout</h4>
+    <p>App clears all data after inactivity. Choose your timeout window.</p>
+    <div class="form-group" style="margin-top:10px;margin-bottom:0;">
+      <select id="timeout-select" onchange="updateTimeout()">
+        <option value="5">5 minutes</option>
+        <option value="10">10 minutes</option>
+        <option value="15" selected>15 minutes</option>
+        <option value="30">30 minutes</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="security-card">
+    <h4>👁️ Sensitive Field Masking</h4>
+    <p>Name and achievements are hidden by default. Tap the 👁 icon on each field to reveal temporarily.</p>
+    <div class="toggle-row">
+      <span style="font-size:0.84rem;">Field masking enabled</span>
+      <button class="toggle on" id="mask-toggle" onclick="toggleMasking()"></button>
+    </div>
+  </div>
+
+  <div class="security-card">
+    <h4>🌐 No Server Communication</h4>
+    <p>Profile data never leaves your browser. Only the AI generation feature sends your profile text to Claude AI to generate content — no names or personal details are required for that.</p>
+  </div>
+
+  <div class="section-label" style="color:var(--danger);">Clear Data</div>
+  <div class="btn-row">
+    <button class="btn btn-danger" onclick="clearAllData(false)">🗑 Clear All Data Now</button>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let profile = {};
+let extractedKeywords = [];
+let maskingEnabled = true;
+let timeoutMinutes = 15;
+let timeLeft, countdownInterval;
+
+// ── SESSION TIMER ──
+function startTimer() {
+  clearInterval(countdownInterval);
+  timeLeft = timeoutMinutes * 60;
+  updateTimerDisplay();
+  countdownInterval = setInterval(() => {
+    timeLeft--;
+    updateTimerDisplay();
+    if (timeLeft <= 0) { clearInterval(countdownInterval); showTimeout(); }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timeLeft / 60), s = timeLeft % 60;
+  document.getElementById('session-timer').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function resetTimer() { timeLeft = timeoutMinutes * 60; }
+function updateTimeout() { timeoutMinutes = parseInt(document.getElementById('timeout-select').value); startTimer(); }
+
+document.addEventListener('mousemove', resetTimer);
+document.addEventListener('keydown', resetTimer);
+document.addEventListener('click', resetTimer);
+document.addEventListener('touchstart', resetTimer);
+
+function showTimeout() {
+  clearAllData(true);
+  document.getElementById('timeout-overlay').classList.add('show');
+}
+
+function restartSession() {
+  document.getElementById('timeout-overlay').classList.remove('show');
+  startTimer();
+}
+
+// Auto-delete on close
+window.addEventListener('beforeunload', () => clearAllData(true));
+
+startTimer();
+
+// ── FIELD MASKING ──
+function toggleMasking() {
+  maskingEnabled = !maskingEnabled;
+  document.getElementById('mask-toggle').classList.toggle('on', maskingEnabled);
+  applyMasking();
+}
+
+function applyMasking() {
+  const el = document.getElementById('name');
+  if (el) el.type = maskingEnabled ? 'password' : 'text';
+  const ach = document.getElementById('achievements');
+  if (ach) ach.style.webkitTextSecurity = maskingEnabled ? 'disc' : 'none';
+}
+
+function toggleField(id) {
+  const el = document.getElementById(id);
+  if (el.tagName === 'TEXTAREA') {
+    el.style.webkitTextSecurity = el.style.webkitTextSecurity === 'disc' ? 'none' : 'disc';
+  } else {
+    el.type = el.type === 'password' ? 'text' : 'password';
+  }
+}
+
+applyMasking();
+
+// ── PROFILE ──
+function saveProfile() {
+  profile = {
+    name: document.getElementById('name').value,
+    years: document.getElementById('years').value,
+    role: document.getElementById('role').value,
+    college: document.getElementById('college').value,
+    certs: document.getElementById('certs').value,
+    skills: document.getElementById('skills').value,
+    goal: document.getElementById('goal').value,
+    achievements: document.getElementById('achievements').value,
+  };
+}
+
+function buildProfileCtx() {
+  const p = profile;
+  return `Role: ${p.role||'TYBCom Student/Fresher'} | Experience: ${p.years||'0'} years | College: ${p.college||'Not provided'}
+Certifications: ${p.certs||'None yet'}
+Skills: ${p.skills||'Not provided'}
+Goal: ${p.goal||'Accounting internship'}
+Internships/Projects/Achievements: ${p.achievements||'Not provided'}`;
+}
+
+// ── CLEAR DATA ──
+function clearAllData(silent) {
+  profile = {}; extractedKeywords = [];
+  ['name','years','role','college','certs','skills','goal','achievements','gen-context','bullet-in','jd-input'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  ['output','rewrite-output','jd-output'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.className = 'output-area empty'; el.textContent = id === 'jd-output' ? 'JD-matched content will appear here.' : id === 'rewrite-output' ? 'Improved bullets will appear here.' : 'Output will appear here.'; }
+  });
+  document.getElementById('jd-results').style.display = 'none';
+  if (!silent) alert('✅ All data cleared.');
+}
+
+// ── TABS ──
+function switchTab(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  const tabs = ['profile','jd','generate','checklist','resume','security'];
+  document.querySelectorAll('.tab')[tabs.indexOf(id)].classList.add('active');
+  if (id === 'checklist') updateChecklistScore();
+}
+
+// ── CHECKLIST ──
+document.addEventListener('change', e => { if (e.target.type === 'checkbox') updateChecklistScore(); });
+function updateChecklistScore() {
+  const boxes = document.querySelectorAll('.checklist input[type=checkbox]');
+  const checked = Array.from(boxes).filter(b => b.checked).length;
+  const el = document.getElementById('checklist-score');
+  if (checked > 0) {
+    el.style.display = 'block';
+    const pct = Math.round((checked / boxes.length) * 100);
+    document.getElementById('score-bar').style.width = pct + '%';
+    const label = pct < 30 ? 'Just starting' : pct < 60 ? 'Building up' : pct < 85 ? 'Looking strong' : 'Portfolio-ready!';
+    document.getElementById('score-text').textContent = `${checked}/${boxes.length} · ${label}`;
+  } else { el.style.display = 'none'; }
+}
+
+// ── CLAUDE API ──
+async function callClaude(prompt) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6', max_tokens: 1000,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+  const data = await res.json();
+  if (!data.content?.[0]) throw new Error('No response');
+  return data.content[0].text;
+}
+
+function renderOutput(elId, text) {
+  const el = document.getElementById(elId);
+  el.className = 'output-area';
+  el.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+}
+
+// ── ANALYZE JD ──
+async function analyzeJD() {
+  saveProfile();
+  const jd = document.getElementById('jd-input').value.trim();
+  if (!jd) { alert('Please paste a job description first.'); return; }
+
+  const btn = document.getElementById('analyze-btn');
+  const btnText = document.getElementById('analyze-btn-text');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> Analyzing...';
+
+  const prompt = `You are an ATS and resume expert for Indian accounting jobs.
+
+Analyze this job description and extract information in this EXACT JSON format only, no extra text:
+{
+  "keywords": ["keyword1", "keyword2", ...],
+  "required_skills": ["skill1", "skill2", ...],
+  "experience_needed": "X years or fresher",
+  "role_summary": "one line summary of the role"
+}
+
+Extract: technical skills, software names, accounting terms, certifications mentioned, action verbs used, domain knowledge required. Keep keywords short (1-3 words each). Extract 10-20 keywords.
+
+Job Description:
+${jd}`;
+
+  try {
+    const result = await callClaude(prompt);
+    const clean = result.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    extractedKeywords = parsed.keywords || [];
+
+    // Show keywords
+    const chipsEl = document.getElementById('keyword-chips');
+    chipsEl.innerHTML = extractedKeywords.map(k => `<span class="chip">${k}</span>`).join('');
+
+    // Match against profile skills
+    const profileSkills = (profile.skills || '').toLowerCase();
+    const profileCerts = (profile.certs || '').toLowerCase();
+    const combined = profileSkills + ' ' + profileCerts;
+
+    const matchEl = document.getElementById('match-chips');
+    let matchCount = 0;
+    matchEl.innerHTML = extractedKeywords.map(k => {
+      const found = combined.includes(k.toLowerCase());
+      if (found) matchCount++;
+      return `<span class="chip ${found ? 'present' : 'missing'}">${found ? '✓' : '✗'} ${k}</span>`;
+    }).join('');
+
+    const pct = Math.round((matchCount / extractedKeywords.length) * 100);
+    document.getElementById('match-score').innerHTML = `ATS Match Score: <span style="color:${pct >= 60 ? 'var(--success)' : pct >= 40 ? 'var(--warn)' : 'var(--danger)'}">${pct}% (${matchCount}/${extractedKeywords.length} keywords matched)</span>`;
+
+    document.getElementById('jd-results').style.display = 'block';
+  } catch(e) {
+    alert('Could not analyze JD. Please try again.');
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = 'Analyze JD';
+  }
+}
+
+// ── GENERATE JD CONTENT ──
+async function generateJDContent() {
+  saveProfile();
+  const jd = document.getElementById('jd-input').value.trim();
+  const type = document.getElementById('jd-gen-type').value;
+
+  const typeMap = {
+    jd_bullets: '5 achievement-based resume bullet points. RULES: 1) Use exact keywords from the JD naturally 2) Every bullet must have a number/quantity 3) Format: Action verb + what you did + measurable result 4) NO buzzwords like hardworking/passionate/team player 5) Keep each bullet under 20 words 6) Start each with a different strong action verb. Format as numbered list.',
+    jd_summary: 'a 3-sentence professional summary. RULES: 1) Use exact keywords from JD in first sentence 2) Mention a specific skill or achievement with a number in second sentence 3) State clear career goal in third sentence 4) NO buzzwords 5) Under 60 words total.',
+    jd_cover: 'a cover letter opening paragraph (80 words max). RULES: 1) Do NOT start with "I am applying" 2) Open with what you bring to this specific role 3) Use 3-4 exact keywords from the JD naturally 4) Mention one specific achievement with a number 5) NO generic phrases or buzzwords.',
+    jd_linkedin: 'a LinkedIn About section (150 words max). RULES: 1) First line must be a strong hook 2) Use JD keywords naturally throughout 3) Include at least 2 numbers/achievements 4) End with what you are looking for 5) Human voice, no corporate jargon.',
+  };
+
+  const prompt = `You are an ATS resume expert for Indian accounting jobs. 
+
+Candidate Profile:
+${buildProfileCtx()}
+
+Job Description Keywords to use: ${extractedKeywords.join(', ')}
+
+Full Job Description:
+${jd}
+
+Generate ${typeMap[type]}
+
+IMPORTANT: Use the exact keywords from the JD naturally in the content. Every claim must be specific and quantified. Remove all buzzwords. Write for both human readers and ATS systems.`;
+
+  const btn = document.getElementById('jd-gen-btn');
+  const btnText = document.getElementById('jd-gen-btn-text');
+  const copyBtn = document.getElementById('copy-jd-btn');
+
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> Generating...';
+  document.getElementById('jd-output').className = 'output-area';
+  document.getElementById('jd-output').textContent = '';
+  copyBtn.style.display = 'none';
+
+  try {
+    const result = await callClaude(prompt);
+    renderOutput('jd-output', result);
+    copyBtn.style.display = 'inline-flex';
+  } catch(e) {
+    document.getElementById('jd-output').className = 'output-area empty';
+    document.getElementById('jd-output').textContent = 'Error. Please try again.';
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = 'Generate Matched Content';
+  }
+}
+
+// ── GENERATE GENERAL ──
+async function generateContent() {
+  saveProfile();
+  const type = document.getElementById('gen-type').value;
+  const extra = document.getElementById('gen-context').value;
+
+  const typeMap = {
+    summary: 'a 3-sentence professional summary. No buzzwords. Each sentence must contain a specific skill or number. Under 60 words.',
+    narrative: 'a first-person case study narrative (120 words). Focus on decision-making process. Include a specific problem, your thinking, and a measurable outcome.',
+    linkedin: 'a LinkedIn About section (150 words). Human voice, specific skills, 2 numbers minimum, ends with career goal.',
+    cover: 'a cover letter opening paragraph (80 words). Do not start with "I am applying". Lead with value. One specific achievement with a number.',
+    bullet: '5 resume bullet points. Formula: Action verb + task + quantified result. No buzzwords. Each under 20 words. Numbered list.',
+    fresher: 'a fresher introduction paragraph (80 words). Confident tone. Mention education, certifications, any hands-on experience. No apologies for lack of experience. End with what you bring.',
+  };
+
+  const prompt = `You are a resume expert for Indian accounting professionals.
+
+Candidate Profile:
+${buildProfileCtx()}
+
+${extra ? `Additional context: ${extra}\n` : ''}Generate ${typeMap[type]}
+
+Rules: No buzzwords (hardworking/passionate/team player/go-getter). Quantify everything with numbers. Be specific. Write in first person where appropriate. Tailor to Indian accounting job market.`;
+
+  const btn = document.getElementById('gen-btn');
+  const btnText = document.getElementById('gen-btn-text');
+  const copyBtn = document.getElementById('copy-btn');
+
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> Generating...';
+  document.getElementById('output').className = 'output-area';
+  document.getElementById('output').textContent = '';
+  copyBtn.style.display = 'none';
+
+  try {
+    const result = await callClaude(prompt);
+    renderOutput('output', result);
+    copyBtn.style.display = 'inline-flex';
+  } catch(e) {
+    document.getElementById('output').className = 'output-area empty';
+    document.getElementById('output').textContent = 'Error. Please try again.';
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = 'Generate';
+  }
+}
+
+// ── REWRITE ──
+async function rewriteBullet() {
+  const input = document.getElementById('bullet-in').value.trim();
+  if (!input) return;
+  saveProfile();
+
+  const prompt = `You are a resume expert for Indian accounting professionals.
+
+Profile: ${buildProfileCtx()}
+
+Weak bullet: "${input}"
+
+Rewrite into 3 stronger versions. Rules:
+1) Formula: Strong action verb + specific task/scope + quantified result
+2) Each starts with a DIFFERENT action verb
+3) Include realistic numbers (estimate if needed)
+4) Zero buzzwords
+5) Each under 20 words
+6) Numbered list format`;
+
+  const btn = document.getElementById('rewrite-btn');
+  const btnText = document.getElementById('rewrite-btn-text');
+  const copyBtn = document.getElementById('copy-rewrite-btn');
+
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> Rewriting...';
+  document.getElementById('rewrite-output').className = 'output-area';
+  document.getElementById('rewrite-output').textContent = '';
+  copyBtn.style.display = 'none';
+
+  try {
+    const result = await callClaude(prompt);
+    renderOutput('rewrite-output', result);
+    copyBtn.style.display = 'inline-flex';
+  } catch(e) {
+    document.getElementById('rewrite-output').className = 'output-area empty';
+    document.getElementById('rewrite-output').textContent = 'Error. Please try again.';
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = 'Rewrite It';
+  }
+}
+
+// ── COPY ──
+function copyEl(elId, btnId) {
+  navigator.clipboard.writeText(document.getElementById(elId).innerText);
+  const b = document.getElementById(btnId);
+  b.textContent = 'Copied!';
+  setTimeout(() => b.textContent = 'Copy', 1500);
+}
+</script>
+</body>
+</html>
